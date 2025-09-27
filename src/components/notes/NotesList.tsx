@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Note, api } from '@/lib/api';
 import NoteCard from './NoteCard';
 import NoteForm from './NoteForm';
+import ConfirmationDialog from '../ui/ConfirmationDialog';
 import { useToast } from '@/contexts/ToastContext';
 
 export default function NotesList() {
@@ -12,6 +13,8 @@ export default function NotesList() {
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingNote, setEditingNote] = useState<Note | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [noteToDelete, setNoteToDelete] = useState<Note | null>(null);
   const { showSuccess, showError } = useToast();
 
   const fetchNotes = async () => {
@@ -55,18 +58,31 @@ export default function NotesList() {
     }
   };
 
-  const handleDeleteNote = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this note?')) return;
+  const handleDeleteNote = (note: Note) => {
+    setNoteToDelete(note);
+    setShowDeleteDialog(true);
+  };
+
+  const confirmDeleteNote = async () => {
+    if (!noteToDelete) return;
     
     try {
-      await api.deleteNote(id);
+      await api.deleteNote(noteToDelete.id);
       showSuccess('Note deleted successfully! 🗑️');
       fetchNotes(); // Refresh the list
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to delete note';
       setError(errorMessage);
       showError(errorMessage);
+    } finally {
+      setShowDeleteDialog(false);
+      setNoteToDelete(null);
     }
+  };
+
+  const cancelDeleteNote = () => {
+    setShowDeleteDialog(false);
+    setNoteToDelete(null);
   };
 
   const handleEditNote = (note: Note) => {
@@ -137,11 +153,23 @@ export default function NotesList() {
               key={note.id}
               note={note}
               onEdit={() => handleEditNote(note)}
-              onDelete={() => handleDeleteNote(note.id)}
+              onDelete={() => handleDeleteNote(note)}
             />
           ))}
         </div>
       )}
+
+      {/* Confirmation Dialog */}
+      <ConfirmationDialog
+        isOpen={showDeleteDialog}
+        title="Delete Note"
+        message={`Are you sure you want to delete "${noteToDelete?.title}"? This action cannot be undone.`}
+        confirmText="Delete"
+        cancelText="Cancel"
+        onConfirm={confirmDeleteNote}
+        onCancel={cancelDeleteNote}
+        type="danger"
+      />
     </div>
   );
 }
